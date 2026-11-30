@@ -121,6 +121,19 @@ The simulator commands build, wrap, install, and launch the Swift package
 executable on their named runtime. Override the default destination when needed,
 for example `SIMULATOR_NAME="iPad mini (A17 Pro)" scripts/run-catalog.sh ipad`.
 
+On a physical iPhone, iPad or Apple TV, build, sign with the local Apple
+Development identity and install (no launch unless `LAUNCH=1`, so a device that
+is playing something is not interrupted):
+
+```shell
+DEVICE="Pieza (2)" scripts/install-catalog-device.sh tvos
+DEVICE=termini scripts/install-catalog-device.sh ios
+```
+
+`DEVICE` is a name or UDID from `xcrun devicectl list devices`. The script uses
+an installed team provisioning profile that lists the device; set `PROFILE` or
+`DEVELOPMENT_TEAM` to override.
+
 - macOS uses a resizable split view with search, keyboard navigation, pointer
   behavior, appearance controls, and Dynamic Type controls.
 - iPhone uses compact touch navigation and safe-area-aware galleries.

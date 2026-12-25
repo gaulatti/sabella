@@ -451,11 +451,11 @@ public enum SabellaTVChannelGuideFilter: String, CaseIterable, Hashable, Sendabl
         }
     }
 
-    /// A channel whose medium is still unknown (`automatic`, not yet resolved by playback) is listed under both TV
-    /// and Radio, so no filter hides a channel the viewer may be looking for.
+    /// TV and Radio list only channels known to be that medium (declared, or resolved by playback). A channel whose
+    /// medium is still unknown (`automatic`) is listed only under All.
     public func includes(_ medium: SabellaTVChannelMedium) -> Bool {
         switch (self, medium) {
-        case (.all, _), (_, .automatic): true
+        case (.all, _): true
         case (.television, .television), (.radio, .radio): true
         default: false
         }
@@ -689,7 +689,7 @@ public struct SabellaTVChannelGuide: View {
                                 .font(BleeckerTypography.primary(19, weight: option == filter ? .bold : .medium))
                                 .foregroundStyle(option == filter ? BleeckerPalette.dark.sea : .white.opacity(0.52))
                         }
-                        Text("· Left / Right to filter · Up / Down to browse")
+                        Text("· Left to filter · Up / Down to browse · Right for controls")
                             .font(BleeckerTypography.secondary(17))
                             .foregroundStyle(.white.opacity(0.52))
                     }
@@ -730,7 +730,9 @@ public struct SabellaTVChannelGuide: View {
                                 )
                                 .focused($focusedChannelID, equals: item.id)
                                 .onMoveCommand { direction in
-                                    if direction == .left || direction == .right {
+                                    // Left changes the filter; Right is left to the focus engine, which moves on
+                                    // to the Pause and Mute controls beside the list.
+                                    if direction == .left {
                                         changeFilter(direction, scrollProxy: scrollProxy)
                                     } else {
                                         moveBeyondGuideEdge(direction, from: item.id, scrollProxy: scrollProxy)
@@ -897,7 +899,6 @@ public struct SabellaTVChannelGuide: View {
     private func changeFilter(_ direction: MoveCommandDirection, scrollProxy: ScrollViewProxy) {
         switch direction {
         case .left: filter = filter.previous
-        case .right: filter = filter.next
         default: return
         }
         wrapError = nil

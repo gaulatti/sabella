@@ -458,7 +458,7 @@ private func acceptsSendable<T: Sendable>(_ value: T) {}
     #expect(SabellaTVChannelGuideFilter.television.previous == .all)
 }
 
-@Test func televisionGuideFilterKeepsUnresolvedChannelsUnderBothMedia() {
+@Test func televisionGuideFilterListsUnresolvedChannelsOnlyUnderAll() {
     func channel(_ id: String, _ medium: SabellaTVChannelMedium) -> SabellaTVChannel {
         SabellaTVChannel(id: id, streamURL: URL(string: "https://example.com/\(id).m3u8")!, number: id,
                          name: id, now: "Live", progress: 1, medium: medium)
@@ -473,9 +473,9 @@ private func acceptsSendable<T: Sendable>(_ value: T) {}
     #expect(SabellaTVChannelGuideOrder.filtered(channels, by: .all, medium: medium).map(\.id)
         == ["tv", "fm", "auto", "late-radio"])
     #expect(SabellaTVChannelGuideOrder.filtered(channels, by: .television, medium: medium).map(\.id)
-        == ["tv", "auto"])
+        == ["tv"])
     #expect(SabellaTVChannelGuideOrder.filtered(channels, by: .radio, medium: medium).map(\.id)
-        == ["fm", "auto", "late-radio"])
+        == ["fm", "late-radio"])
 }
 
 @Test func televisionChannelLogoIsOptionalAndSourceCompatible() {

@@ -136,10 +136,11 @@ returns to unobstructed video; Menu toggles between full-screen playback and the
 guide without stopping the stream. Applications provide the channel lineup,
 schedule, entitlement, and stream URLs from their authoritative services.
 A channel row shows the station logo (`SabellaTVChannel.logoURL`) once it loads
-and keeps the text mark when there is none or it fails. Left / Right on the
-guide step through All, TV and Radio (`SabellaTVChannelGuideFilter`). A channel
+and keeps the text mark when there is none or it fails. Left on a guide row
+steps through All, Radio and TV (`SabellaTVChannelGuideFilter`); Right still
+moves focus to the Pause and Mute controls. A channel
 whose medium is still unknown (`automatic`, not resolved by playback) is listed
-under both TV and Radio. An empty filter keeps loading pages while more exist.
+only under All; TV and Radio list only channels known to be that medium. An empty filter keeps loading pages while more exist.
 The guide uses a narrow vertical tuning rail, expands the focused row, places
 current-program context near the visual center, and keeps Up Next independent at
 the trailing edge. It only displays remote instructions backed by implemented

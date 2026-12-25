@@ -448,3 +448,44 @@ private func append(
 }
 
 private func acceptsSendable<T: Sendable>(_ value: T) {}
+
+#if os(tvOS)
+@Test func televisionGuideFiltersStepThroughAllTelevisionAndRadio() {
+    #expect(SabellaTVChannelGuideFilter.allCases.map(\.title) == ["All", "TV", "Radio"])
+    #expect(SabellaTVChannelGuideFilter.all.next == .television)
+    #expect(SabellaTVChannelGuideFilter.radio.next == .all)
+    #expect(SabellaTVChannelGuideFilter.all.previous == .radio)
+    #expect(SabellaTVChannelGuideFilter.television.previous == .all)
+}
+
+@Test func televisionGuideFilterKeepsUnresolvedChannelsUnderBothMedia() {
+    func channel(_ id: String, _ medium: SabellaTVChannelMedium) -> SabellaTVChannel {
+        SabellaTVChannel(id: id, streamURL: URL(string: "https://example.com/\(id).m3u8")!, number: id,
+                         name: id, now: "Live", progress: 1, medium: medium)
+    }
+    let channels = [channel("tv", .television), channel("fm", .radio), channel("auto", .automatic),
+                    channel("late-radio", .automatic)]
+    let resolved: [String: SabellaTVChannelMedium] = ["late-radio": .radio]
+    let medium: (SabellaTVChannel) -> SabellaTVChannelMedium = {
+        $0.medium == .automatic ? resolved[$0.id] ?? .automatic : $0.medium
+    }
+
+    #expect(SabellaTVChannelGuideOrder.filtered(channels, by: .all, medium: medium).map(\.id)
+        == ["tv", "fm", "auto", "late-radio"])
+    #expect(SabellaTVChannelGuideOrder.filtered(channels, by: .television, medium: medium).map(\.id)
+        == ["tv", "auto"])
+    #expect(SabellaTVChannelGuideOrder.filtered(channels, by: .radio, medium: medium).map(\.id)
+        == ["fm", "auto", "late-radio"])
+}
+
+@Test func televisionChannelLogoIsOptionalAndSourceCompatible() {
+    let plain = SabellaTVChannel(id: "a", streamURL: URL(string: "https://example.com/a.m3u8")!, number: "001",
+                                 name: "FM Plus TV", now: "Live", progress: 1)
+    #expect(plain.logoURL == nil)
+    #expect(plain.mark == "FM ")
+    let logo = URL(string: "https://example.com/fmplus.png")!
+    let branded = SabellaTVChannel(id: "b", streamURL: URL(string: "https://example.com/b.m3u8")!, number: "002",
+                                   name: "FM Plus TV", now: "Live", progress: 1, logoURL: logo)
+    #expect(branded.logoURL == logo)
+}
+#endif

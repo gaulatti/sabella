@@ -375,7 +375,9 @@ private struct CatalogPlayback: View {
             now: "Radiovisione live",
             next: "Schedule from provider",
             progress: 0.31,
-            currentTime: "Live coverage"
+            currentTime: "Live coverage",
+            medium: .radio,
+            logoURL: URL(string: "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/RTL_102.5_logo.svg/1200px-RTL_102.5_logo.svg.png")
         ),
         SabellaTVChannel(
             id: "radio-italia",
@@ -387,7 +389,9 @@ private struct CatalogPlayback: View {
             now: "Solo musica italiana",
             next: "Schedule from provider",
             progress: 0.74,
-            currentTime: "Live coverage"
+            currentTime: "Live coverage",
+            medium: .television,
+            logoURL: URL(string: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/81/3sat_2019.svg/960px-3sat_2019.svg.png")
         ),
     ] + (7...24).map { number in
         SabellaTVChannel(

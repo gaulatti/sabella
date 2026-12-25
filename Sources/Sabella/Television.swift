@@ -400,6 +400,9 @@ public struct SabellaTVChannel: Identifiable, Hashable, Sendable {
     public let nextTime: String?
     public let backgroundPlayback: SabellaTVBackgroundPlayback
     public let medium: SabellaTVChannelMedium
+    /// The station's logo. The channel guide shows it in place of `mark` once it loads, and keeps `mark` when it is
+    /// missing or fails.
+    public let logoURL: URL?
 
     public init(
         id: String,
@@ -414,7 +417,8 @@ public struct SabellaTVChannel: Identifiable, Hashable, Sendable {
         currentTime: String? = nil,
         nextTime: String? = nil,
         backgroundPlayback: SabellaTVBackgroundPlayback = .automatic,
-        medium: SabellaTVChannelMedium = .automatic
+        medium: SabellaTVChannelMedium = .automatic,
+        logoURL: URL? = nil
     ) {
         self.id = id
         self.streamURL = streamURL
@@ -429,6 +433,42 @@ public struct SabellaTVChannel: Identifiable, Hashable, Sendable {
         self.nextTime = nextTime
         self.backgroundPlayback = backgroundPlayback
         self.medium = medium
+        self.logoURL = logoURL
+    }
+}
+
+/// Which channels the guide lists. Left and right on the guide step through them.
+public enum SabellaTVChannelGuideFilter: String, CaseIterable, Hashable, Sendable {
+    case all
+    case television
+    case radio
+
+    public var title: String {
+        switch self {
+        case .all: "All"
+        case .television: "TV"
+        case .radio: "Radio"
+        }
+    }
+
+    /// A channel whose medium is still unknown (`automatic`, not yet resolved by playback) is listed under both TV
+    /// and Radio, so no filter hides a channel the viewer may be looking for.
+    public func includes(_ medium: SabellaTVChannelMedium) -> Bool {
+        switch (self, medium) {
+        case (.all, _), (_, .automatic): true
+        case (.television, .television), (.radio, .radio): true
+        default: false
+        }
+    }
+
+    public var next: SabellaTVChannelGuideFilter {
+        let all = Self.allCases
+        return all[(all.firstIndex(of: self)! + 1) % all.count]
+    }
+
+    public var previous: SabellaTVChannelGuideFilter {
+        let all = Self.allCases
+        return all[(all.firstIndex(of: self)! + all.count - 1) % all.count]
     }
 }
 
@@ -578,6 +618,7 @@ public struct SabellaTVChannelGuide: View {
     private let togglePlayback: (() -> Void)?
     private let toggleMute: (() -> Void)?
     @State private var highlightedID: String
+    @State private var filter: SabellaTVChannelGuideFilter = .all
     @State private var loadToLast = SabellaTVChannelLoadToEnd()
     @State private var wrapError: String?
     @FocusState private var focusedChannelID: String?
@@ -636,16 +677,25 @@ public struct SabellaTVChannelGuide: View {
                             .foregroundStyle(BleeckerPalette.dark.textPrimary)
                             .lineLimit(1)
                             .truncationMode(.tail)
-                        Text("\(channels.count)")
+                        Text("\(visibleChannels.count)")
                             .foregroundStyle(BleeckerPalette.dark.sea)
                             .fixedSize()
                     }
                     .font(BleeckerTypography.primary(30, weight: .semibold))
                     .frame(maxWidth: 760, alignment: .leading)
-                    Text("TV + Radio · Up / Down to browse · Select to tune")
-                        .font(BleeckerTypography.secondary(17))
-                        .foregroundStyle(.white.opacity(0.52))
-                        .padding(.leading, 38)
+                    HStack(spacing: 18) {
+                        ForEach(SabellaTVChannelGuideFilter.allCases, id: \.self) { option in
+                            Text(option.title)
+                                .font(BleeckerTypography.primary(19, weight: option == filter ? .bold : .medium))
+                                .foregroundStyle(option == filter ? BleeckerPalette.dark.sea : .white.opacity(0.52))
+                        }
+                        Text("· Left / Right to filter · Up / Down to browse")
+                            .font(BleeckerTypography.secondary(17))
+                            .foregroundStyle(.white.opacity(0.52))
+                    }
+                    .padding(.leading, 38)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("Showing \(filter.title) channels")
                 }
                 .padding(.top, 52)
                 .padding(.leading, 40)
@@ -653,7 +703,23 @@ public struct SabellaTVChannelGuide: View {
                 ScrollViewReader { scrollProxy in
                     ScrollView(.vertical) {
                         LazyVStack(alignment: .leading, spacing: 14) {
-                            ForEach(SabellaTVChannelGuideOrder.rowsTopToBottom(channels)) { item in
+                            if visibleChannels.isEmpty {
+                                Button {} label: {
+                                    Text(hasMoreChannels ? "Looking for \(filter.title) channels…" : "No \(filter.title) channels")
+                                        .font(BleeckerTypography.secondary(19, weight: .semibold))
+                                        .foregroundStyle(BleeckerPalette.dark.textPrimary)
+                                        .frame(width: 360, height: 86)
+                                        .background(.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                }
+                                .buttonStyle(SabellaTVChannelButtonStyle())
+                                .focused($focusedChannelID, equals: Self.emptyFilterFocusID)
+                                .onMoveCommand { direction in changeFilter(direction, scrollProxy: scrollProxy) }
+                                .onAppear { if hasMoreChannels, !loadingMoreChannels { loadMoreChannels() } }
+                                .onChange(of: loadingMoreChannels) { _, loading in
+                                    if !loading, hasMoreChannels { loadMoreChannels() }
+                                }
+                            }
+                            ForEach(SabellaTVChannelGuideOrder.rowsTopToBottom(visibleChannels)) { item in
                                 SabellaTVChannelRow(
                                     channel: item,
                                     medium: effectiveMedium(for: item),
@@ -664,7 +730,11 @@ public struct SabellaTVChannelGuide: View {
                                 )
                                 .focused($focusedChannelID, equals: item.id)
                                 .onMoveCommand { direction in
-                                    moveBeyondGuideEdge(direction, from: item.id, scrollProxy: scrollProxy)
+                                    if direction == .left || direction == .right {
+                                        changeFilter(direction, scrollProxy: scrollProxy)
+                                    } else {
+                                        moveBeyondGuideEdge(direction, from: item.id, scrollProxy: scrollProxy)
+                                    }
                                 }
                                 .id(item.id)
                             }
@@ -707,7 +777,7 @@ public struct SabellaTVChannelGuide: View {
                         }
                         if SabellaTVChannelGuideOrder.shouldLoadNextPage(
                             highlightedID: id,
-                            channels: channels,
+                            channels: visibleChannels,
                             hasMore: hasMoreChannels,
                             loading: loadingMoreChannels
                         ) {
@@ -818,16 +888,44 @@ public struct SabellaTVChannelGuide: View {
         channels.first { $0.id == highlightedID } ?? channels.first { $0.id == selection } ?? channels[0]
     }
 
+    private static let emptyFilterFocusID = "sabella.guide.empty-filter"
+
+    private var visibleChannels: [SabellaTVChannel] {
+        SabellaTVChannelGuideOrder.filtered(channels, by: filter, medium: effectiveMedium(for:))
+    }
+
+    private func changeFilter(_ direction: MoveCommandDirection, scrollProxy: ScrollViewProxy) {
+        switch direction {
+        case .left: filter = filter.previous
+        case .right: filter = filter.next
+        default: return
+        }
+        wrapError = nil
+        let visible = visibleChannels
+        let target = visible.first { $0.id == highlightedID }?.id
+            ?? visible.first { $0.id == selection }?.id
+            ?? visible.first?.id
+        guard let target else {
+            Task { @MainActor in
+                await Task.yield()
+                focusedChannelID = Self.emptyFilterFocusID
+            }
+            return
+        }
+        focusChannel(target, scrollProxy: scrollProxy)
+    }
+
     private func moveBeyondGuideEdge(
         _ direction: MoveCommandDirection,
         from id: String,
         scrollProxy: ScrollViewProxy
     ) {
         guard focusedChannelID == id else { return }
+        let visible = visibleChannels
         switch SabellaTVChannelGuideOrder.edgeMove(
             direction: direction,
             focusedID: id,
-            channels: channels,
+            channels: visible,
             hasMore: hasMoreChannels
         ) {
         case .lastChannel:
@@ -838,7 +936,7 @@ public struct SabellaTVChannelGuide: View {
                 loading: loadingMoreChannels
             ), scrollProxy: scrollProxy)
         case .firstChannel:
-            focusChannel(channels[0].id, scrollProxy: scrollProxy)
+            focusChannel(visible[0].id, scrollProxy: scrollProxy)
         case .none:
             break
         }
@@ -848,7 +946,8 @@ public struct SabellaTVChannelGuide: View {
         switch action {
         case .none: break
         case .loadMore: loadMoreChannels()
-        case .finished: focusChannel(channels[channels.count - 1].id, scrollProxy: scrollProxy)
+        case .finished:
+            if let last = visibleChannels.last { focusChannel(last.id, scrollProxy: scrollProxy) }
         case .failed: wrapError = "Could not load the last channel."
         }
     }
@@ -914,6 +1013,14 @@ enum SabellaTVChannelGuideOrder {
         Array(channels.reversed())
     }
 
+    static func filtered(
+        _ channels: [SabellaTVChannel],
+        by filter: SabellaTVChannelGuideFilter,
+        medium: (SabellaTVChannel) -> SabellaTVChannelMedium
+    ) -> [SabellaTVChannel] {
+        filter == .all ? channels : channels.filter { filter.includes(medium($0)) }
+    }
+
     static func edgeMove(
         direction: MoveCommandDirection,
         focusedID: String,
@@ -950,11 +1057,8 @@ private struct SabellaTVChannelRow: View {
                     .font(BleeckerTypography.mono(17, weight: .semibold))
                     .foregroundStyle(.white.opacity(focused ? 0.92 : 0.52))
                     .frame(width: 46)
-                Text(channel.mark)
-                    .font(BleeckerTypography.primary(focused ? 24 : 20, weight: .bold))
-                    .tracking(-0.4)
-                    .foregroundStyle(channel.tone.color)
-                    .frame(width: focused ? 58 : 54)
+                SabellaTVChannelMark(channel: channel, focused: focused)
+                    .frame(width: focused ? 58 : 54, height: 48)
                 Image(systemName: mediumIcon)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.white.opacity(focused ? 0.8 : 0.38))
@@ -1003,6 +1107,36 @@ private struct SabellaTVChannelRow: View {
         case .television: "play.tv.fill"
         case .automatic: "antenna.radiowaves.left.and.right"
         }
+    }
+}
+
+/// The station logo when there is one and it loads, otherwise the text mark.
+private struct SabellaTVChannelMark: View {
+    let channel: SabellaTVChannel
+    let focused: Bool
+
+    var body: some View {
+        if let logoURL = channel.logoURL {
+            AsyncImage(url: logoURL) { phase in
+                if let image = phase.image {
+                    image.resizable().interpolation(.high).scaledToFit()
+                        .accessibilityLabel(channel.name)
+                } else {
+                    text
+                }
+            }
+        } else {
+            text
+        }
+    }
+
+    private var text: some View {
+        Text(channel.mark)
+            .font(BleeckerTypography.primary(focused ? 24 : 20, weight: .bold))
+            .tracking(-0.4)
+            .foregroundStyle(channel.tone.color)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
     }
 }
 

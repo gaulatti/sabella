@@ -9,7 +9,7 @@ cd "$repository_root"
 
 scripts/validate-package-contract.py
 scripts/validate-kolibri-contract.sh
-scripts/create-release-archive.sh 0.2.4 HEAD "$release_archive_root"
+scripts/create-release-archive.sh 0.2.5 HEAD "$release_archive_root"
 if command -v sha256sum >/dev/null 2>&1; then
   (cd "$release_archive_root" && sha256sum -c SHA256SUMS)
 else

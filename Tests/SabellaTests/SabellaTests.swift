@@ -458,6 +458,27 @@ private func acceptsSendable<T: Sendable>(_ value: T) {}
     #expect(SabellaTVChannelGuideFilter.television.previous == .all)
 }
 
+@Test func televisionGuideFocusesTheTunedChannelOrTheFirstListedRow() {
+    let visible = ["fm", "am"].map {
+        SabellaTVChannel(id: $0, streamURL: URL(string: "https://example.com/\($0).m3u8")!, number: $0,
+                         name: $0, now: "Live", progress: 1, medium: .radio)
+    }
+    #expect(SabellaTVChannelGuideOrder.focusTarget(in: visible, preferring: ["am"]) == "am")
+    #expect(SabellaTVChannelGuideOrder.focusTarget(in: visible, preferring: ["hidden-tv", "am"]) == "am")
+    #expect(SabellaTVChannelGuideOrder.focusTarget(in: visible, preferring: ["hidden-tv"]) == "fm")
+    #expect(SabellaTVChannelGuideOrder.focusTarget(in: [], preferring: ["am"]) == nil)
+}
+
+@MainActor
+@Test func televisionGuideKeepsTheFilterAcrossOpenings() throws {
+    let defaults = try #require(UserDefaults(suiteName: "SabellaTests-\(UUID().uuidString)"))
+    let key = SabellaTVChannelGuideFilter.storageKey
+    let guide = { AppStorage(wrappedValue: SabellaTVChannelGuideFilter.all, key, store: defaults) }
+    #expect(guide().wrappedValue == .all)
+    guide().wrappedValue = .radio
+    #expect(guide().wrappedValue == .radio)
+}
+
 @Test func televisionGuideFilterListsUnresolvedChannelsOnlyUnderAll() {
     func channel(_ id: String, _ medium: SabellaTVChannelMedium) -> SabellaTVChannel {
         SabellaTVChannel(id: id, streamURL: URL(string: "https://example.com/\(id).m3u8")!, number: id,

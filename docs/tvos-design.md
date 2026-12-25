@@ -141,6 +141,7 @@ steps through All, Radio and TV (`SabellaTVChannelGuideFilter`); Right still
 moves focus to the Pause and Mute controls. A channel
 whose medium is still unknown (`automatic`, not resolved by playback) is listed
 only under All; TV and Radio list only channels known to be that medium. An empty filter keeps loading pages while more exist.
+The chosen filter is kept on the TV, so the guide reopens on it; when it hides the tuned channel, focus starts on the first listed one.
 The guide uses a narrow vertical tuning rail, expands the focused row, places
 current-program context near the visual center, and keeps Up Next independent at
 the trailing edge. It only displays remote instructions backed by implemented

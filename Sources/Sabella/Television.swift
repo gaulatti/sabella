@@ -443,6 +443,9 @@ public enum SabellaTVChannelGuideFilter: String, CaseIterable, Hashable, Sendabl
     case television
     case radio
 
+    /// The `UserDefaults` key the guide keeps the viewer's choice under.
+    static let storageKey = "sabella.tv.channel-guide-filter"
+
     public var title: String {
         switch self {
         case .all: "All"
@@ -618,7 +621,8 @@ public struct SabellaTVChannelGuide: View {
     private let togglePlayback: (() -> Void)?
     private let toggleMute: (() -> Void)?
     @State private var highlightedID: String
-    @State private var filter: SabellaTVChannelGuideFilter = .all
+    /// Kept on the TV: the guide is rebuilt each time it opens, and must reopen on the viewer's choice.
+    @AppStorage(SabellaTVChannelGuideFilter.storageKey) private var filter: SabellaTVChannelGuideFilter = .all
     @State private var loadToLast = SabellaTVChannelLoadToEnd()
     @State private var wrapError: String?
     @FocusState private var focusedChannelID: String?
@@ -768,10 +772,12 @@ public struct SabellaTVChannelGuide: View {
                     .clipped()
                     .position(x: 205, y: proxy.size.height * 0.69)
                     .task {
-                        highlightedID = selection
-                        scrollProxy.scrollTo(selection, anchor: .center)
+                        // The kept filter may hide the tuned channel; start on a row that exists.
+                        let target = SabellaTVChannelGuideOrder.focusTarget(in: visibleChannels, preferring: [selection])
+                        highlightedID = target ?? selection
+                        scrollProxy.scrollTo(highlightedID, anchor: .center)
                         await Task.yield()
-                        focusedChannelID = selection
+                        focusedChannelID = target ?? Self.emptyFilterFocusID
                     }
                     .onChange(of: highlightedID) { _, id in
                         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) {
@@ -902,11 +908,10 @@ public struct SabellaTVChannelGuide: View {
         default: return
         }
         wrapError = nil
-        let visible = visibleChannels
-        let target = visible.first { $0.id == highlightedID }?.id
-            ?? visible.first { $0.id == selection }?.id
-            ?? visible.first?.id
-        guard let target else {
+        guard let target = SabellaTVChannelGuideOrder.focusTarget(
+            in: visibleChannels,
+            preferring: [highlightedID, selection]
+        ) else {
             Task { @MainActor in
                 await Task.yield()
                 focusedChannelID = Self.emptyFilterFocusID
@@ -1012,6 +1017,11 @@ enum SabellaTVChannelGuideOrder {
 
     static func rowsTopToBottom(_ channels: [SabellaTVChannel]) -> [SabellaTVChannel] {
         Array(channels.reversed())
+    }
+
+    /// The row to focus: the first preferred channel that is listed, else the first row. Nil when none is listed.
+    static func focusTarget(in visible: [SabellaTVChannel], preferring ids: [String]) -> String? {
+        ids.first { id in visible.contains { $0.id == id } } ?? visible.first?.id
     }
 
     static func filtered(
